@@ -327,7 +327,9 @@ export function bindCardActions(root, rerender, officerHandlers) {
       btn.disabled = true;
       try {
         await store.setRsvp(id, v);
-        toast(v === "going" ? "You're in." : v === "deciding" ? "Marked as still deciding." : "RSVP cleared.");
+        // No success toast on purpose. The button you just pressed changes state
+        // and the roster below re-renders with your name, so a pop-up only
+        // repeats what the card already shows. Failures still toast, below.
       } catch (err) {
         console.error(err);
         toast("Couldn't save that RSVP — try again.", "err");

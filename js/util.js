@@ -31,14 +31,50 @@ export function on(root, type, selector, handler) {
   });
 }
 
-let toastTimer = 0;
+/** How long a toast stays up, and how many may stack at once. */
+const TOAST_MS_OK = 3000;
+const TOAST_MS_ERR = 5200;
+const TOAST_MAX_STACKED = 3;
+/** Floor on how long any toast lives, even one being pushed out by newer ones.
+ *  #toasts is an aria-live region, so yanking a node out the instant it appears
+ *  can cut a screen reader off mid-announcement. */
+const TOAST_MIN_DWELL_MS = 900;
+
+/**
+ * Show a transient toast. Every toast owns its own removal timer.
+ *
+ * This previously shared one module-level timer across all toasts, so firing a
+ * second one inside the window cleared the first one's removal, and the new
+ * timer's closure only knew about the new node. The earlier toast was orphaned
+ * on screen for the rest of the session. Anyone answering several RSVPs in one
+ * sitting ended up with a permanent stack of them.
+ *
+ * @param {string} message
+ * @param {"ok"|"err"} [kind]
+ */
 export function toast(message, kind = "ok") {
   const host = document.getElementById("toasts");
   if (!host) return;
+
   const node = el(`<div class="toast ${kind === "err" ? "err" : ""}">${esc(message)}</div>`);
+  node.dataset.born = String(Date.now());
   host.appendChild(node);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => node.remove(), kind === "err" ? 5200 : 3000);
+
+  // Bound the stack so a burst of actions can't bury the buttons underneath it,
+  // which on a phone is most of the screen. Oldest goes first, but never before
+  // it has had TOAST_MIN_DWELL_MS on screen. Already-evicting nodes are excluded
+  // so they aren't scheduled twice and don't skew the count.
+  const live = [...host.children].filter((n) => !n.dataset.evicting);
+  for (let i = 0; i < live.length - TOAST_MAX_STACKED; i++) {
+    const old = live[i];
+    old.dataset.evicting = "1";
+    const shown = Date.now() - Number(old.dataset.born || 0);
+    setTimeout(() => old.remove(), Math.max(0, TOAST_MIN_DWELL_MS - shown));
+  }
+
+  // Each toast owns this timer. remove() on an already-detached node is a no-op,
+  // so an early eviction and this firing later can't conflict.
+  setTimeout(() => node.remove(), kind === "err" ? TOAST_MS_ERR : TOAST_MS_OK);
 }
 
 /* ----------------------------- Dates ----------------------------- */

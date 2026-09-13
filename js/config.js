@@ -65,9 +65,9 @@ export const HERO_IMAGES = [
  *
  * Dropping a title from this list is safe: it only controls what the dropdown
  * offers when someone first claims officer access. A title already saved on a
- * profile is stored text and keeps displaying either way — so the removed
+ * profile is stored text and keeps displaying either way, so the removed
  * positions (Public Relations, NME, Tech Educator, Web Developer, Treasurer,
- * Secretary, Historian, Scholarship) won't blank out anyone's existing badge.
+ * Scholarship) won't blank out anyone's existing badge.
  * There's also an "Other" option appended in views/profile.js for anything
  * that gets created mid-year before it lands here.
  */
@@ -82,6 +82,8 @@ export const OFFICER_TITLES = [
   "Director of Membership",
   "Director of Professional Development",
   "Director of Technology",
+  "Historian",
+  "Secretary",
   "Vice President",
   "President",
 ];
