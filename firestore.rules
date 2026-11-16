@@ -4,7 +4,7 @@ rules_version = '2';
    KTP Events — Firestore security rules.
 
    What these enforce:
-     • Only verified @syr.edu / @g.syr.edu accounts can read or write anything.
+     • Only @syr.edu / @g.syr.edu accounts can read or write anything.
      • Officer status is gated on a SHA-256 passcode check against a document
        no client can read.
      • Private profile specs stay private; only the "shown" ones surface on
@@ -25,11 +25,27 @@ service cloud.firestore {
     }
 
     // Chapter gate. Keep in sync with ALLOWED_EMAIL_DOMAINS in js/config.js.
-    // email_verified matters: without it anyone can register an @syr.edu
-    // address they don't own and pass the domain check.
+    //
+    // There is deliberately no email_verified check here. Firebase's
+    // verification mail does not reliably reach @syr.edu — Microsoft's filter
+    // holds or drops it — so requiring it locked the chapter out rather than
+    // keeping anyone bad out.
+    //
+    // Know what that costs, because it is more than it looks. The only test
+    // left is the SHAPE of the address in the token. Signup accepts whatever
+    // the SDK is handed, and the domain check in js/app.js is client-side, so
+    // it is advisory. Anyone on the internet can mint an @syr.edu account they
+    // don't own, read chapter events and the member directory, and put a name
+    // on an RSVP list. They can also claim a brother's address before he does.
+    //
+    // That leaves the officer passcode as the ONE real barrier to officer
+    // powers, and those powers include reading every member's userSpecs —
+    // allergies, under-21 flags. Nothing here rate-limits guesses at it, and
+    // the stored hash is a plain unsalted SHA-256. So the passcode has to be
+    // long and random rather than a word, and App Check is the next thing to
+    // add. Treat a leaked passcode as an incident, not an inconvenience.
     function isMember() {
       return signedIn()
-        && request.auth.token.email_verified == true
         && request.auth.token.email.matches('^[^@]+@(g[.])?syr[.]edu$');
     }
 

@@ -6,7 +6,7 @@
 import {
   isConfigured, auth, onAuthStateChanged, createUserWithEmailAndPassword,
   signInWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail,
-  sendEmailVerification, reload, applyActionCode, checkActionCode,
+  reload, applyActionCode, checkActionCode,
   verifyPasswordResetCode, confirmPasswordReset, friendlyError,
 } from "./firebase.js";
 import { ALLOWED_EMAIL_DOMAINS, firebaseConfig } from "./config.js";
@@ -106,6 +106,8 @@ function initAuth() {
   const form = $("#auth-form");
   const err = $("#auth-err");
 
+  const help = $("#reset-help");
+
   const setMode = (mode) => {
     authMode = mode;
     $$(".seg-btn", screen).forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
@@ -115,7 +117,10 @@ function initAuth() {
     $("[name=password]", form).autocomplete = mode === "signup" ? "new-password" : "current-password";
     $("#auth-submit").textContent = mode === "signup" ? "Create account" : "Sign in";
     err.hidden = true;
+    help.hidden = true;
   };
+
+  $("[name=email]", form).addEventListener("input", () => { help.hidden = true; });
 
   $$(".seg-btn", screen).forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
@@ -144,20 +149,6 @@ function initAuth() {
       if (authMode === "signup") {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(cred.user, { displayName: name });
-        // Rules refuse unverified accounts, so the verify screen is the next stop.
-        try {
-          await sendEmailVerification(cred.user);
-          sessionStorage.setItem("ktp:verifySent", "1");
-          // onAuthStateChanged has usually painted the verify screen already.
-          $("#verify-send").textContent = "Resend verification email";
-        } catch (ex) {
-          // Don't swallow this — otherwise the screen says "Resend" for an email that never went out.
-          console.warn("verification email failed", ex);
-          sessionStorage.removeItem("ktp:verifySent");
-          $("#verify-send").textContent = "Send verification email";
-          $("#verify-err").textContent = `Couldn't send the verification email: ${friendlyError(ex)}`;
-          $("#verify-err").hidden = false;
-        }
         if (fd.get("gradYear")) sessionStorage.setItem("ktp:gradYear", String(fd.get("gradYear")));
       } else {
         await signInWithEmailAndPassword(auth, email, password);
@@ -170,13 +161,27 @@ function initAuth() {
     }
   });
 
-  $("#auth-reset").addEventListener("click", async () => {
-    const email = String(new FormData(form).get("email") || "").trim();
+  $("#auth-reset").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const email = String(new FormData(form).get("email") || "").trim().toLowerCase();
     if (!email) return fail("Type your email above first, then tap this.");
+    err.hidden = true;
+    help.hidden = true;
+    btn.disabled = true;
     try {
       await sendPasswordResetEmail(auth, email);
-      toast("Password reset email sent — check your inbox.");
-    } catch (ex) { fail(friendlyError(ex)); }
+      // Deliberately conditional. This call succeeds for addresses that have no
+      // account at all, so "sent" would be a guess — and guessing is what sent
+      // people hunting for an email nobody ever mailed them.
+      fillMailLinks(email);
+      $("#reset-msg").textContent =
+        `If ${email} has an account, a reset link is on its way. Give it a few minutes.`;
+      help.hidden = false;
+    } catch (ex) {
+      fail(friendlyError(ex));
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   setMode("signin");
@@ -282,7 +287,6 @@ const rerenderSoon = debounce(() => rerender(), 40);
 function showAuth() {
   $("#boot").hidden = true;
   $("#app").hidden = true;
-  $("#verify-screen").hidden = true;
   $("#auth-screen").hidden = false;
   closeModal();
   const btn = $("#auth-submit");
@@ -293,41 +297,25 @@ function showAuth() {
 function showApp() {
   $("#boot").hidden = true;
   $("#auth-screen").hidden = true;
-  $("#verify-screen").hidden = true;
   $("#app").hidden = false;
 }
 
-/* --------------------------- Email verification --------------------------- */
-/* firestore.rules only admit accounts with email_verified, so an unverified
-   user never gets as far as store.start() — they'd just hit permission-denied. */
-
-function showVerify(user) {
-  $("#boot").hidden = true;
-  $("#app").hidden = true;
-  $("#auth-screen").hidden = true;
-  $("#verify-screen").hidden = false;
-  closeModal();
-  $("#verify-email").textContent = user.email || "your email";
-  $("#verify-err").hidden = true;
-  const sent = sessionStorage.getItem("ktp:verifySent");
-  $("#verify-send").textContent = sent ? "Resend verification email" : "Send verification email";
-  fillMailLinks(user.email || "");
-}
+/* ----------------------------- Finding the mail ----------------------------- */
 
 /** Firebase sends from noreply@<authDomain> unless a custom sender is set up. */
 const SENDER = `noreply@${firebaseConfig.authDomain}`;
 
 /**
- * Point the verify screen at wherever this person's mail actually lives.
+ * Point the reset screen at wherever this person's mail actually lives.
  * syr.edu is Microsoft 365, where the filter's quarantine is the usual
  * hiding place; g.syr.edu is Google Workspace.
  */
 function fillMailLinks(email) {
   const domain = email.split("@")[1] || "";
   const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-  const inbox = $("#verify-inbox");
-  const more = $("#verify-more");
-  $("#verify-sender").textContent = SENDER;
+  const inbox = $("#reset-inbox");
+  const more = $("#reset-more");
+  $("#reset-sender").textContent = SENDER;
 
   if (domain === "g.syr.edu") {
     const search = encodeURIComponent(`from:${SENDER} in:anywhere`);
@@ -342,54 +330,6 @@ function fillMailLinks(email) {
       link("https://security.microsoft.com/quarantine", "Quarantine"),
     ].join('<span class="sep" aria-hidden="true">·</span>');
   }
-}
-
-function initVerify() {
-  const err = $("#verify-err");
-  const fail = (msg) => { err.textContent = msg; err.hidden = false; };
-
-  $("#verify-continue").addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    const user = auth.currentUser;
-    if (!user) return;
-    err.hidden = true;
-    btn.disabled = true;
-    try {
-      await reload(user);
-      if (!user.emailVerified) {
-        return fail("Not verified yet — open the link in the email first. It can take a minute to arrive.");
-      }
-      // The cached ID token still says email_verified: false, and rules read the token.
-      await user.getIdToken(true);
-      await enterApp(user);
-    } catch (ex) {
-      fail(friendlyError(ex));
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  $("#verify-send").addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    const user = auth.currentUser;
-    if (!user) return;
-    err.hidden = true;
-    btn.disabled = true;
-    try {
-      await sendEmailVerification(user);
-      sessionStorage.setItem("ktp:verifySent", "1");
-      btn.textContent = "Resend verification email";
-      toast(`Verification email sent to ${user.email}.`);
-    } catch (ex) {
-      fail(friendlyError(ex));
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  $("#verify-signout").addEventListener("click", async () => {
-    try { await signOut(auth); } catch { toast("Couldn't sign out.", "err"); }
-  });
 }
 
 /* ----------------------------- Email link handler ----------------------------- */
@@ -415,7 +355,6 @@ function showAction() {
   $("#boot").hidden = true;
   $("#app").hidden = true;
   $("#auth-screen").hidden = true;
-  $("#verify-screen").hidden = true;
   $("#action-screen").hidden = false;
 }
 
@@ -452,6 +391,8 @@ function handleActionLink({ mode, code }) {
     showAction();
 
     if (mode === "verifyEmail") {
+      // Left in for links already sitting in people's inboxes. Verification is
+      // no longer required for access, so this just marks the address confirmed.
       title.textContent = "Confirm your email";
       checkActionCode(auth, code).then((info) => {
         body.textContent = `Press the button to confirm ${info.data.email || "your email"} belongs to you.`;
@@ -465,13 +406,12 @@ function handleActionLink({ mode, code }) {
         submit.disabled = true;
         try {
           await applyActionCode(auth, code);
-          // If this browser is the one that signed up, refresh its token so the
-          // rules see email_verified straight away.
+          // Refresh the token so the flag on the account is current.
           if (auth.currentUser) {
             await reload(auth.currentUser);
             await auth.currentUser.getIdToken(true);
           }
-          finish("Email confirmed", "You're verified. Continue to see chapter events.");
+          finish("Email confirmed", "Thanks. Continue to see chapter events.");
         } catch (ex) {
           fail(friendlyError(ex));
           submit.disabled = false;
@@ -532,7 +472,6 @@ async function ensureFreshCode() {
 }
 
 async function enterApp(user) {
-  $("#verify-screen").hidden = true;
   $("#boot").hidden = false;
   $(".boot-msg").textContent = "Loading chapter data…";
 
@@ -569,7 +508,6 @@ async function boot() {
   if (!isConfigured) return showUnavailable();
 
   initAuth();
-  initVerify();
   initModal();
 
   const action = readActionLink();
@@ -579,11 +517,6 @@ async function boot() {
     if (!user) {
       store.teardown();
       showAuth();
-      return;
-    }
-    if (!user.emailVerified) {
-      store.teardown();
-      showVerify(user);
       return;
     }
     await enterApp(user);

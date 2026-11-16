@@ -7,7 +7,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
   signInWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail,
-  sendEmailVerification, reload, applyActionCode, checkActionCode,
+  reload, applyActionCode, checkActionCode,
   verifyPasswordResetCode, confirmPasswordReset,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
@@ -34,7 +34,7 @@ export { app, auth, db };
 
 export {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, reload,
+  signOut, updateProfile, sendPasswordResetEmail, reload,
   applyActionCode, checkActionCode, verifyPasswordResetCode, confirmPasswordReset,
   collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp,
@@ -55,6 +55,12 @@ export function friendlyError(err) {
     "auth/network-request-failed": "Network problem — check your connection.",
     "auth/operation-not-allowed": "Email/password sign-in isn't enabled in the Firebase console yet.",
     "auth/unauthorized-domain": "This domain isn't in the Firebase authorized-domains list yet.",
+    "auth/unauthorized-continue-uri": "The link's return address isn't in the Firebase authorized-domains list yet.",
+    "auth/missing-email": "Type your email address first.",
+    "auth/user-disabled": "That account has been disabled. Ask an officer.",
+    // Nothing in this app enrols a second factor. If this ever surfaces, someone
+    // switched multi-factor on in the Firebase console and it needs switching off.
+    "auth/multi-factor-auth-required": "This account is asking for a second factor, which this app doesn't use. Tell an officer — it's a Firebase console setting, not something you did.",
     "auth/invalid-action-code": "This link has already been used or is no longer valid. Request a new one.",
     "auth/expired-action-code": "This link has expired. Request a new one.",
     "permission-denied": "You don't have permission to do that.",
