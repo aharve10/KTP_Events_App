@@ -1,0 +1,14 @@
+node_modules/
+
+# Firebase admin credentials. Anything matching these is full admin over the
+# project, and GitHub Pages serves every file in this repo at a guessable URL,
+# so a stray `git add .` would publish it. The default download name from the
+# console is ktp-<id>-firebase-adminsdk-<hash>.json, which is why the patterns
+# are broader than the one path the reset script looks at.
+# Better still: keep the key outside this folder. See docs/officer-password-reset.md.
+scripts/service-account.json
+service-account*.json
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.pem
+.env*

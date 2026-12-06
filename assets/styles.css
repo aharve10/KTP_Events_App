@@ -316,6 +316,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .reset-mail-more a { color: var(--navy); font-weight: 600; text-underline-offset: 3px; }
 .reset-mail-more .sep { margin: 0 10px; color: var(--faint); }
 
+/* --- Password recovery --- */
+/* Opens below the sign-in form rather than replacing it. The email field up
+   there is what the panel's "try the email anyway" button reads, so swapping
+   the form out would mean either a second email input or a dead end for
+   anyone who opened the panel before typing anything. */
+.recover-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; margin-bottom: 10px;
+}
+.recover-title { font-size: 17px; line-height: 1.25; }
+.recover-head .linkish { flex: none; font-size: 12px; }
+.recover > .page-sub { margin-bottom: 18px; }
+.recover-contact {
+  margin: -4px 0 18px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 10px;
+  font-size: 14px; line-height: 1.55; color: var(--text);
+}
+.recover-contact strong { color: var(--navy); }
+
 .auth-theme { position: fixed; top: 14px; right: 14px; z-index: 1; }
 
 /* ============================ Fallback screen ============================ */

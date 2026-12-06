@@ -1,9 +1,13 @@
 /* ==========================================================================
    Chapter + Firebase configuration.
    ==========================================================================
-   The Firebase client config below is safe to expose — it identifies the
-   project to the browser SDK, not authenticates anything. Real access control
-   lives in firestore.rules.
+   The Firebase client config below is safe to expose. It identifies the
+   project to the browser SDK, it does not authenticate anything. Real access
+   control lives in firestore.rules.
+
+   This file is imported by Node as well as the browser: scripts/reset-password.mjs
+   reads ALLOWED_EMAIL_DOMAINS from it so the two can never disagree. Keep it
+   pure data. A reference to window or document here would break that script.
    ========================================================================== */
 
 export const firebaseConfig = {
@@ -32,6 +36,21 @@ export const CHAPTER = {
  * Set to an empty array [] to allow any email (also remove the rules check).
  */
 export const ALLOWED_EMAIL_DOMAINS = ["syr.edu", "g.syr.edu"];
+
+/**
+ * Who a locked-out brother should contact for a password reset.
+ *
+ * Resets are officer-mediated for now. Firebase's reset email does not survive
+ * Syracuse's spam filter, and the self-serve replacement needs a paid plan, so
+ * an officer runs "npm run reset-password" instead. The whole story, and the
+ * conditions for deleting this constant, are in docs/officer-password-reset.md.
+ *
+ * Put something specific here. A name beats a role and a role beats nothing;
+ * left empty, the app says "an officer in the chapter GroupMe", which works but
+ * sends people hunting. Think twice before putting a personal email on a public
+ * page — a GroupMe handle or a position is usually the better answer.
+ */
+export const RECOVERY_CONTACT = "";
 
 /* --------------------------------------------------------------------------
    Home hero band

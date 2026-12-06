@@ -9,7 +9,7 @@ import {
   reload, applyActionCode, checkActionCode,
   verifyPasswordResetCode, confirmPasswordReset, friendlyError,
 } from "./firebase.js";
-import { ALLOWED_EMAIL_DOMAINS, firebaseConfig } from "./config.js";
+import { ALLOWED_EMAIL_DOMAINS, RECOVERY_CONTACT, firebaseConfig } from "./config.js";
 import { $, $$, esc, initials, toast, debounce } from "./util.js";
 import * as store from "./store.js";
 import { initModal, bindCardActions, closeModal } from "./components.js";
@@ -107,6 +107,7 @@ function initAuth() {
   const err = $("#auth-err");
 
   const help = $("#reset-help");
+  const recover = $("#recover");
 
   const setMode = (mode) => {
     authMode = mode;
@@ -118,6 +119,7 @@ function initAuth() {
     $("#auth-submit").textContent = mode === "signup" ? "Create account" : "Sign in";
     err.hidden = true;
     help.hidden = true;
+    recover.hidden = true;
   };
 
   $("[name=email]", form).addEventListener("input", () => { help.hidden = true; });
@@ -161,10 +163,34 @@ function initAuth() {
     }
   });
 
-  $("#auth-reset").addEventListener("click", async (e) => {
+  /* The reset panel opens below the form rather than replacing it. The email
+     box up there is what the "try the email anyway" button reads, so hiding it
+     would mean either a second email input or a dead end for anyone who tapped
+     "Forgot password?" before typing anything. */
+  contactLine($("#recover-contact"));
+
+  $("#auth-reset").addEventListener("click", () => {
+    err.hidden = true;
+    help.hidden = true;
+    recover.hidden = false;
+  });
+
+  $("#recover-cancel").addEventListener("click", () => {
+    recover.hidden = true;
+    help.hidden = true;
+    /* The error belongs to the panel's email button, so it goes with the
+       panel. Left up, "type your email in the box above" sits over a sign-in
+       form where nobody asked for anything. */
+    err.hidden = true;
+  });
+
+  /* Still here, still worth a try, no longer the headline. It costs nothing
+     and it does get through sometimes, but an officer is the route that
+     actually works, so that one goes first. */
+  $("#recover-email").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     const email = String(new FormData(form).get("email") || "").trim().toLowerCase();
-    if (!email) return fail("Type your email above first, then tap this.");
+    if (!email) return fail("Type your email in the box above first, then tap this.");
     err.hidden = true;
     help.hidden = true;
     btn.disabled = true;
@@ -175,7 +201,8 @@ function initAuth() {
       // people hunting for an email nobody ever mailed them.
       fillMailLinks(email);
       $("#reset-msg").textContent =
-        `If ${email} has an account, a reset link is on its way. Give it a few minutes.`;
+        "If " + email + " has an account, a reset link is on its way. Expect it in " +
+        "spam or quarantine, if it arrives at all.";
       help.hidden = false;
     } catch (ex) {
       fail(friendlyError(ex));
@@ -301,6 +328,16 @@ function showApp() {
 }
 
 /* ----------------------------- Finding the mail ----------------------------- */
+
+/**
+ * Name whoever handles resets, falling back to something a brother can still
+ * act on. Set RECOVERY_CONTACT in config.js to make this specific.
+ */
+function contactLine(el) {
+  el.innerHTML = RECOVERY_CONTACT
+    ? "Ask <strong>" + esc(RECOVERY_CONTACT) + "</strong> for a reset."
+    : "Ask <strong>an officer in the chapter GroupMe</strong> for a reset.";
+}
 
 /** Firebase sends from noreply@<authDomain> unless a custom sender is set up. */
 const SENDER = `noreply@${firebaseConfig.authDomain}`;

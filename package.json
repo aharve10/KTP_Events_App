@@ -1,0 +1,13 @@
+{
+  "name": "ktp-events",
+  "description": "RSVP app for Kappa Theta Pi, Syracuse University.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stamp": "node scripts/stamp.mjs",
+    "reset-password": "node scripts/reset-password.mjs"
+  },
+  "devDependencies": {
+    "firebase-admin": "^13.0.2"
+  }
+}
