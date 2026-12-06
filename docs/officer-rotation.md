@@ -46,26 +46,36 @@ It prints the passcode, then the hash. The hash is SHA-256 of the trimmed
 passcode as lowercase hex, which is exactly what `sha256Hex()` in `js/util.js`
 produces in the browser. If you ever change one, change the other.
 
-**Check your work before you replace anything.** Hash the passcode currently in
-use and confirm the result matches what is already in `config/officer.codeHash`:
+**Check your work before you replace anything.** Type the passcode that is in
+use right now and confirm the script agrees it is the stored one:
 
 ```bash
-node -e "console.log(require('node:crypto').createHash('sha256').update(process.argv[1].trim(),'utf8').digest('hex'))" "<current passcode>"
+npm run rotate-officers -- --check
 ```
 
-If it does not match, stop. Something about the hashing has drifted, and
-writing a new value would lock every officer out with no way back in except by
-editing that field again.
+It asks for a passcode without echoing it, hashes what you typed, and says
+match or no match. It writes nothing and it never shows you the stored hash,
+because that hex string is itself officer access.
+
+If a passcode you know is current comes back **no match**, stop. Something
+about the hashing has drifted, and writing a new value on top of that would
+lock every officer out with no way back in except by editing the field again.
 
 Then: Firebase console, Firestore, `config/officer`, replace `codeHash` with
 the new hash.
+
+Run `--check` once more afterwards, this time typing the **new** passcode. A
+match means the paste landed correctly. This is worth the ten seconds: a hash
+with a stray character or a missing last digit locks out the whole chapter, and
+you would not find out until somebody tried to post an event.
 
 > **The hash is the credential, not just a checksum of it.** The create rule in
 > `firestore.rules` compares the hash the browser sends, so anyone holding that
 > hex string can write an `officerClaims` doc and become an officer without
 > ever learning the passcode. Treat it exactly like the passcode: keep it off
 > screen shares, out of group chats, out of commit messages, and out of this
-> repo. Clear your terminal after the command above.
+> repo. Clear your terminal after generating it. Nothing in this runbook asks
+> you to read the stored hash back, and nothing should.
 
 ## Step 2: clear the old claims
 

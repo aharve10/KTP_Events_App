@@ -34,9 +34,14 @@ import { ALLOWED_EMAIL_DOMAINS } from "../js/config.js";
 
 const USAGE =
   'Usage: npm run rotate-officers -- ["--keep=a@syr.edu,b@syr.edu"] [--apply] [--yes]\n  ' +
+  "       npm run rotate-officers -- --check    does the passcode match what is stored?\n  " +
   "       --keep=none clears everyone.";
 
-const args = parseArgs(process.argv.slice(2), ["--keep=", "--apply", "--yes"], USAGE);
+const args = parseArgs(
+  process.argv.slice(2),
+  ["--keep=", "--apply", "--yes", "--check"],
+  USAGE,
+);
 
 /* A dropped address is an officer cleared by mistake, and the shell is the
    likeliest place to drop one. */
@@ -50,6 +55,14 @@ if (args.positional.length) {
 const keepRaw = args.value("--keep");
 const apply = args.has("--apply");
 const assumeYes = args.has("--yes");
+const checkOnly = args.has("--check");
+
+/* --check answers one question and writes nothing. Letting it ride along with
+   the clearing flags would mean someone types --check, sees "matches", and
+   does not notice the rotation ran underneath it. */
+if (checkOnly && (apply || assumeYes || keepRaw !== null)) {
+  die("--check runs on its own. Drop the other flags.\n  " + USAGE);
+}
 
 /* The difference between "keep nobody" and "I forgot the flag" is the whole
    chapter's officer access, so it has to be said out loud. */
@@ -78,6 +91,50 @@ for (const email of keep) {
 
 const { auth, db, projectId } = initAdmin();
 console.log("\n  Project: " + projectId);
+
+/* --------------------------- The passcode check --------------------------- */
+
+/* Typing the passcode and letting the script hash it is the only safe way to
+   ask "is the stored value what I think it is". The alternative, printing
+   config/officer.codeHash and comparing it by eye, hands out the credential:
+   the create rule in firestore.rules compares the hash the browser sends, so
+   that hex string IS officer access. It is never printed here. */
+async function storedPasscodeHash() {
+  let hash;
+  try {
+    const cfg = await db.collection("config").doc("officer").get();
+    hash = cfg.get("codeHash");
+  } catch (ex) {
+    die("Could not read config/officer to check the passcode: " + ex.message);
+  }
+  if (!hash) {
+    die("config/officer.codeHash is not set. Set the new passcode's hash before clearing anyone.");
+  }
+  return hash;
+}
+
+async function passcodeMatches(label) {
+  const hash = await storedPasscodeHash();
+  const typed = await promptSecret(label);
+  return hashPasscode(typed) === hash;
+}
+
+/* Answer one question, write nothing, and stop. This exists so the runbook
+   never has to tell anyone to read a hash off the screen. */
+if (checkOnly) {
+  const ok = await passcodeMatches("Type the passcode to check: ");
+  if (!ok) {
+    console.log(
+      "\n  No match. The passcode you typed is not the one in config/officer.\n\n" +
+      "  Before a rotation that is expected: the console still holds the old\n" +
+      "  passcode. After one it means the hash you pasted is wrong, and every\n" +
+      "  officer is locked out until it is fixed.\n",
+    );
+    process.exit(1);
+  }
+  console.log("\n  Match. That is the passcode currently in config/officer.\n");
+  process.exit(0);
+}
 
 /* ---------------------------- Who holds officer --------------------------- */
 
@@ -221,19 +278,7 @@ if (writes > 450) {
    create rule compares the hash the client sends, so the hash IS the
    credential, and anyone who reads it can mint a claim without ever knowing
    the passcode. */
-let storedHash;
-try {
-  const cfg = await db.collection("config").doc("officer").get();
-  storedHash = cfg.get("codeHash");
-} catch (ex) {
-  die("Could not read config/officer to check the passcode: " + ex.message);
-}
-if (!storedHash) {
-  die("config/officer.codeHash is not set. Set the new passcode's hash before clearing anyone.");
-}
-
-const typed = await promptSecret("Type the NEW officer passcode: ");
-if (hashPasscode(typed) !== storedHash) {
+if (!(await passcodeMatches("Type the NEW officer passcode: "))) {
   die(
     "That is not the passcode currently in config/officer.\n  " +
       "Either it has not been rotated yet, or that was a typo. Nothing changed.\n  " +
