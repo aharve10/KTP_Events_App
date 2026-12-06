@@ -143,6 +143,11 @@ for (const r of rows.filter((r) => r.email)) {
   seen.set(r.email, r.uid);
 }
 
+/* With no --keep there is no rotation being proposed, so nothing is going to
+   be cleared. Labelling every row CLEAR in that mode reads like a threat and
+   invites the operator to misread a plain listing as a pending wipe. */
+const listingOnly = keepRaw === null;
+
 const widths = {
   name: Math.max(4, ...rows.map((r) => r.name.length)),
   email: Math.max(5, ...rows.map((r) => (r.email || "(no auth record)").length)),
@@ -164,7 +169,7 @@ for (const r of rows) {
     r.noAuth ? "no auth record" : null,
   ].filter(Boolean).join(", ");
   console.log(
-    "  " + pad(r.keeping ? "keep" : "CLEAR", 6) + pad(r.name, widths.name) +
+    "  " + pad(listingOnly ? "" : r.keeping ? "keep" : "CLEAR", 6) + pad(r.name, widths.name) +
     pad(r.email || "(no auth record)", widths.email) + pad(r.title, widths.title) + state,
   );
 }
