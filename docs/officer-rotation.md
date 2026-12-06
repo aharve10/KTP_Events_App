@@ -75,6 +75,27 @@ See who holds officer today:
 npm run rotate-officers
 ```
 
+### Who stays
+
+Chairs turn over every semester. Directors and e-board are yearly, so they
+carry through the spring and get rotated after commencement.
+
+| Title | Rotates |
+|---|---|
+| Anything ending in **Chair** | every semester, so clear them |
+| **Director of** anything | yearly, so keep until the end of the year |
+| President, Vice President, Secretary, Historian | yearly, so keep until the end of the year |
+
+Go by the person, not by the `TITLE` column. Members pick that from a dropdown
+themselves and it drifts: somebody who claimed officer before their position
+was added to `OFFICER_TITLES` shows as **Other**, which tells you nothing about
+whether they rotate. Ask if you are not sure.
+
+Expect your own name in the clear list if you are a chair. That is working as
+intended, and you get back in by entering the new passcode under Profile. Do it
+right after you run the rotation rather than later, while the passcode is still
+in front of you.
+
 Dry run, showing who would be cleared if these three stay:
 
 ```powershell
