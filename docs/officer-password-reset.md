@@ -90,6 +90,12 @@ set KTP_SERVICE_ACCOUNT=D:\keys\ktp.json
 
 ---
 
+The same key backs `npm run rotate-officers`, which clears out last semester's
+officers. That is a different job with its own ordering trap, written up in
+[officer-rotation.md](officer-rotation.md).
+
+---
+
 ## Running a reset
 
 ```bash
